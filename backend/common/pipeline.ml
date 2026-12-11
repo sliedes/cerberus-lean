@@ -789,6 +789,7 @@ let mk_config
       if Switches.(has_switch SW_branching_on_unspec_is_nd)
       then Elab_ND else Elab_UB
     );
+    strict_register_reads= Switches.(has_switch SW_strict_register_reads);
     no_seq_rmw= is_CN || String.equal backend_name "Bmc";
     execution_mode;
     concurrency;
@@ -846,6 +847,7 @@ let mk_config_with_profile
       if Switches.(has_switch SW_branching_on_unspec_is_nd)
       then Elab_ND else Elab_UB
     );
+    strict_register_reads= Switches.(has_switch SW_strict_register_reads);
     no_seq_rmw= is_CN || String.equal backend_name "Bmc";
     execution_mode;
     concurrency;

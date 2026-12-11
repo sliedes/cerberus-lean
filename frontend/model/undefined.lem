@@ -777,6 +777,8 @@ let std_of_undefined_behaviour = function
       Just "§6.3.2.1#1, sentence 1"
   | UB020_nonarray_incomplete_lvalue_conversion ->
       Just "§6.3.2.1#2, sentence 3"
+  | UB021 ->
+      Just "§6.3.2.1#2, sentence 4"
   | UB022_register_array_decay ->
       Just "§6.3.2.1#3, sentence 2" 
   | UB024_out_of_range_pointer_to_integer_conversion ->
@@ -1197,6 +1199,8 @@ let ub_short_string = function
       "evaluation of an lvalue that does not designate an object"
   | UB020_nonarray_incomplete_lvalue_conversion ->
       "a non-array lvalue with an incomplete type is used in a context that requires the value of the designated object"
+  | UB021 ->
+      "an uninitialised automatic object that could have been declared with the register storage class is used in a context that requires its value"
   | UB022_register_array_decay ->
       "an array lvalue with the register storage class decays to a pointer"
   | UB024_out_of_range_pointer_to_integer_conversion ->
@@ -1349,6 +1353,8 @@ let pretty_string_of_undefined_behaviour = function
       "(§6.3.2.1#1) found an lvalue that does not designate an object when evaluted."
   | UB020_nonarray_incomplete_lvalue_conversion ->
       "TODO(msg) UB020_nonarray_incomplete_lvalue_conversion"
+  | UB021 ->
+      "(§6.3.2.1#2) the value of an automatic object that could have been declared with the register storage class (its address is never taken) was used before it was initialised or assigned."
   | UB022_register_array_decay ->
       "TODO(msg) UB022_register_array_decay"
   | UB024_out_of_range_pointer_to_integer_conversion ->

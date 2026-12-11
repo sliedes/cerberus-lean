@@ -18,6 +18,7 @@ module CerbSwitchesProxy = struct
     | SW_pointer_arith `PERMISSIVE -> CoqSwitches.SW_pointer_arith CoqSwitches.PERMISSIVE
     | SW_pointer_arith `STRICT -> CoqSwitches.SW_pointer_arith CoqSwitches.STRICT
     | SW_strict_reads -> SW_strict_reads
+    | SW_strict_register_reads -> SW_strict_register_reads
     | SW_forbid_nullptr_free -> SW_forbid_nullptr_free
     | SW_zap_dead_pointers -> SW_zap_dead_pointers
     | SW_strict_pointer_equality -> SW_strict_pointer_equality

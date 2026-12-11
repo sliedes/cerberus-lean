@@ -6,6 +6,12 @@ type cerb_switch =
   
     (* makes reading from uinitialised memory, Undefined *)
   | SW_strict_reads
+
+    (* makes reading from an uninitialised automatic object that could have been
+       declared with the register storage class (its address is never taken)
+       Undefined, as in ISO (STD §6.3.2.1#2); unlike strict_reads, reading other
+       uninitialised objects still gives an unspecified value *)
+  | SW_strict_register_reads
   
     (* makes it an error to free a NULL pointer (stricter than ISO) *)
   | SW_forbid_nullptr_free

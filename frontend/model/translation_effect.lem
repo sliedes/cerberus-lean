@@ -36,6 +36,11 @@ type elab_state = <|
 
   cheri_const_alias: map Symbol.sym Symbol.sym;
 
+  (* STD §6.3.2.1#2, sentence 4 (with conf.strict_register_reads): the automatic
+     objects declared without an initializer that could have been declared with
+     the register storage class (see Translation.strict_register_objects) *)
+  register_objects: map Symbol.sym unit;
+
   errors: list string;
 |>
 
@@ -49,6 +54,7 @@ let elab_initial_state = <|
   temporary_objects= [];
   visible_objects_types_markers_env = Map.empty;
   cheri_const_alias= Map.empty;
+  register_objects= Map.empty;
   errors = [];
 |>
 
@@ -167,6 +173,24 @@ let track_temporary_objects ma =
 val register_temporary_object: wrapped_symbol -> Ctype.ctype -> elabM unit
 let register_temporary_object ptr_wrp ty =
   fun _ st -> ((), <| st with temporary_objects= (ptr_wrp, ty) :: st.temporary_objects |>)
+
+val set_register_objects: map Symbol.sym unit -> elabM unit
+let set_register_objects syms =
+  fun _ st -> ((), <| st with register_objects= syms |>)
+
+(* whether reading the object [sym] before any assignment is undefined
+   (STD §6.3.2.1#2, sentence 4) *)
+val is_register_object: maybe Symbol.sym -> elabM bool
+let is_register_object sym_opt = fun _ st ->
+  match sym_opt with
+    | Just sym ->
+        match Map.lookup sym st.register_objects with
+          | Just () -> (true, st)
+          | Nothing -> (false, st)
+        end
+    | Nothing ->
+        (false, st)
+  end
 
 (* returns the list of all the C objects in scope. *)
 val get_visible_objects: elabM (list Symbol.sym)

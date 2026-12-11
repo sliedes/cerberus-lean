@@ -13,6 +13,7 @@ Inductive SW_revocation_values := | INSTANT | CORNUCOPIA.
 Inductive cerb_switch : Set :=
 | SW_pointer_arith : SW_pointer_arith_values -> cerb_switch
 | SW_strict_reads : cerb_switch
+| SW_strict_register_reads : cerb_switch
 | SW_forbid_nullptr_free : cerb_switch
 | SW_zap_dead_pointers : cerb_switch
 | SW_strict_pointer_equality : cerb_switch

@@ -756,6 +756,272 @@ let translate_bitwise_operator loc translate_expr usual_arithmetic_conversion st
   end
 
 
+(* STD §6.3.2.1#2, sentence 4: "If the lvalue designates an object of automatic
+   storage duration that could have been declared with the register storage
+   class (never had its address taken), and that object is uninitialized (not
+   declared with an initializer and no assignment to it has been performed prior
+   to use), the behavior is undefined."
+   With conf.strict_register_reads, an lvalue conversion (or a postfix ++/--) of
+   such an object, or of one of its members through struct member accesses,
+   checks the value it loads: an unspecified value is UB021. The objects
+   concerned (the "register objects") are the automatic objects declared without
+   an initializer whose address is never used: not as the operand of &, nor by an
+   array decay (UB with `register`, §6.3.2.1#3), nor by the va_* builtins or an
+   asm operand. Known differences from ISO:
+   - the memory does not distinguish an assignment of an unspecified value from
+     no assignment, so the check is stricter than ISO when such an object is
+     assigned an unspecified value (read from an uninitialised object whose
+     address is taken) and then read;
+   - a struct read whole is not checked: its loaded value is a struct with
+     unspecified members, not an unspecified value;
+   - an address taken only in an operand that the desugaring drops (of sizeof
+     or _Generic) is not seen, although `register` would make it a constraint
+     violation (§6.5.3.2#1). *)
+
+(* the named object part of which the lvalue [e] designates *)
+val     lvalue_root_object: forall 'a. A.expression 'a -> maybe Symbol.sym
+let rec lvalue_root_object (A.AnnotatedExpression _ _ _ expr_) =
+  match expr_ with
+    | A.AilEident sym ->
+        Just sym
+    | A.AilEmemberof e _ ->
+        lvalue_root_object e
+    | A.AilEanonymous_memberof e _ ->
+        lvalue_root_object e
+    | _ ->
+        Nothing
+  end
+
+(* (objects whose address is used, automatic objects, objects declared without
+   an initializer) *)
+type register_objects_acc = list Symbol.sym * list Symbol.sym * list Symbol.sym
+
+val add_address_taken: forall 'a. A.expression 'a -> register_objects_acc -> register_objects_acc
+let add_address_taken e (taken, autos, uninits) =
+  match lvalue_root_object e with
+    | Just sym -> (sym :: taken, autos, uninits)
+    | Nothing  -> (taken, autos, uninits)
+  end
+
+val add_automatic_bindings: A.bindings -> register_objects_acc -> register_objects_acc
+let add_automatic_bindings binds (taken, autos, uninits) =
+  let autos' = List.foldl (fun acc (sym, ((_, dur, _), _, _, _)) ->
+    match dur with
+      | A.Automatic -> sym :: acc
+      | A.Static    -> acc
+      | A.Thread    -> acc
+    end) autos binds in
+  (taken, autos', uninits)
+
+val     register_objects_expr: forall 'a. register_objects_acc -> A.expression 'a -> register_objects_acc
+val     register_objects_maybe_expr: forall 'a. register_objects_acc -> maybe (A.expression 'a) -> register_objects_acc
+val     register_objects_stmt: forall 'a. register_objects_acc -> A.statement 'a -> register_objects_acc
+let rec register_objects_expr acc (A.AnnotatedExpression _ _ _ expr_) =
+  match expr_ with
+    | A.AilEunary A.Address e ->
+        register_objects_expr (add_address_taken e acc) e
+    | A.AilEunary _ e ->
+        register_objects_expr acc e
+    | A.AilEbinary e1 _ e2 ->
+        List.foldl register_objects_expr acc [e1; e2]
+    | A.AilEassign e1 e2 ->
+        List.foldl register_objects_expr acc [e1; e2]
+    | A.AilEcompoundAssign e1 _ e2 ->
+        List.foldl register_objects_expr acc [e1; e2]
+    | A.AilEcond e1 e2_opt e3 ->
+        register_objects_expr (register_objects_maybe_expr (register_objects_expr acc e1) e2_opt) e3
+    | A.AilEcast _ _ e ->
+        register_objects_expr acc e
+    | A.AilEcall e es ->
+        List.foldl register_objects_expr acc (e :: es)
+    | A.AilEassert e ->
+        register_objects_expr acc e
+    | A.AilEoffsetof _ desig ->
+        List.foldl (fun acc elem ->
+          match elem with
+            | A.Desig_array e -> register_objects_expr acc e
+            | A.Desig_member _ -> acc
+          end) acc desig.A.desig_path
+    | A.AilEarray _ _ e_opts ->
+        List.foldl register_objects_maybe_expr acc e_opts
+    | A.AilEstruct _ xs ->
+        List.foldl (fun acc (_, e_opt) -> register_objects_maybe_expr acc e_opt) acc xs
+    | A.AilEunion _ _ e_opt ->
+        register_objects_maybe_expr acc e_opt
+    | A.AilEcompound _ _ e ->
+        register_objects_expr acc e
+    | A.AilEmemberof e _ ->
+        register_objects_expr acc e
+    | A.AilEmemberofptr e _ ->
+        register_objects_expr acc e
+    | A.AilEanonymous_memberof e _ ->
+        register_objects_expr acc e
+    | A.AilEanonymous_memberofptr e _ ->
+        register_objects_expr acc e
+    | A.AilEbuiltin _ ->
+        acc
+    | A.AilEstr _ ->
+        acc
+    | A.AilEconst _ ->
+        acc
+    | A.AilEnull e ->
+        register_objects_expr acc e
+    | A.AilEident _ ->
+        acc
+    | A.AilEsizeof _ _ ->
+        acc
+    | A.AilEsizeof_expr e ->
+        register_objects_expr acc e
+    | A.AilEalignof _ _ ->
+        acc
+    | A.AilEannot _ e ->
+        register_objects_expr acc e
+    | A.AilEva_start e _ ->
+        register_objects_expr (add_address_taken e acc) e
+    | A.AilEva_arg e _ ->
+        register_objects_expr (add_address_taken e acc) e
+    | A.AilEva_copy e1 e2 ->
+        List.foldl register_objects_expr (add_address_taken e1 (add_address_taken e2 acc)) [e1; e2]
+    | A.AilEva_end e ->
+        register_objects_expr (add_address_taken e acc) e
+    | A.AilEprint_type e ->
+        register_objects_expr acc e
+    | A.AilEbmc_assume e ->
+        register_objects_expr acc e
+    | A.AilEreg_load _ ->
+        acc
+    | A.AilErvalue e ->
+        register_objects_expr acc e
+    | A.AilEarray_decay e ->
+        register_objects_expr (add_address_taken e acc) e
+    | A.AilEfunction_decay e ->
+        register_objects_expr acc e
+    | A.AilEatomic e ->
+        register_objects_expr acc e
+    | A.AilElabel_addressGNU _ ->
+        acc
+    | A.AilEgcc_statement binds ss ->
+        List.foldl register_objects_stmt (add_automatic_bindings binds acc) ss
+    | A.AilEinvalid _ _ ->
+        acc
+  end
+
+and register_objects_maybe_expr acc e_opt =
+  match e_opt with
+    | Just e ->
+        register_objects_expr acc e
+    | Nothing ->
+        acc
+  end
+
+and register_objects_stmt acc stmt =
+  match stmt.A.node with
+    | A.AilSskip ->
+        acc
+    | A.AilSexpr e ->
+        register_objects_expr acc e
+    | A.AilSblock binds ss ->
+        List.foldl register_objects_stmt (add_automatic_bindings binds acc) ss
+    | A.AilSif e s1 s2 ->
+        List.foldl register_objects_stmt (register_objects_expr acc e) [s1; s2]
+    | A.AilSwhile e s _ ->
+        register_objects_stmt (register_objects_expr acc e) s
+    | A.AilSdo s e _ ->
+        register_objects_expr (register_objects_stmt acc s) e
+    | A.AilSbreak ->
+        acc
+    | A.AilScontinue ->
+        acc
+    | A.AilSreturnVoid ->
+        acc
+    | A.AilSreturn e ->
+        register_objects_expr acc e
+    | A.AilSswitch e s ->
+        register_objects_stmt (register_objects_expr acc e) s
+    | A.AilScase _ s ->
+        register_objects_stmt acc s
+    | A.AilScase_rangeGNU _ _ s ->
+        register_objects_stmt acc s
+    | A.AilSdefault s ->
+        register_objects_stmt acc s
+    | A.AilSlabel _ s _ ->
+        register_objects_stmt acc s
+    | A.AilSgoto _ ->
+        acc
+    | A.AilSdeclaration xs ->
+        List.foldl (fun (taken, autos, uninits) (sym, e_opt) ->
+          match e_opt with
+            | Just e ->
+                register_objects_expr (taken, autos, uninits) e
+            | Nothing ->
+                (taken, autos, sym :: uninits)
+          end) acc xs
+    | A.AilSpar ss ->
+        List.foldl register_objects_stmt acc ss
+    | A.AilSasm asm ->
+        match asm.A.asm_extended with
+          | Just ext ->
+              List.foldl (fun acc op ->
+                let e = op.A.asm_operand_expr in
+                register_objects_expr (add_address_taken e acc) e
+              ) acc (ext.A.asm_outputs ++ ext.A.asm_inputs)
+          | Nothing ->
+              acc
+        end
+    | A.AilSreg_store _ e ->
+        register_objects_expr acc e
+    | A.AilSmarker _ s ->
+        register_objects_stmt acc s
+  end
+
+(* the register objects of a program (see above), computed function by function *)
+val strict_register_objects: forall 'a. A.sigma 'a -> map Symbol.sym unit
+let strict_register_objects sigm =
+  List.foldl (fun objs (_, (_, _, _, _, body)) ->
+    let (taken, autos, uninits) = register_objects_stmt ([], [], []) body in
+    List.foldl (fun objs sym ->
+      if List.elem sym autos && not (List.elem sym taken) then
+        Map.insert sym () objs
+      else
+        objs
+    ) objs uninits
+  ) Map.empty sigm.A.function_definitions
+
+(* the register object part of which the lvalue [e] designates, if any. Only
+   struct member accesses are looked through: a union member is not an object
+   that an assignment to another member leaves uninitialised. *)
+val     register_object_of_lvalue: A.expression GenTypes.genTypeCategory -> maybe Symbol.sym
+let rec register_object_of_lvalue (A.AnnotatedExpression _ _ _ expr_) =
+  let through_struct e =
+    match GenTypes.genTypeCategoryOf e with
+      | GenTypes.GenLValueType _ ty _ ->
+          match Ctype.proj_ctype_ ty with
+            | Ctype.Struct _ -> register_object_of_lvalue e
+            | _ -> Nothing
+          end
+      | GenTypes.GenRValueType _ ->
+          Nothing
+    end in
+  match expr_ with
+    | A.AilEident sym ->
+        Just sym
+    | A.AilEmemberof e _ ->
+        through_struct e
+    | A.AilEanonymous_memberof e _ ->
+        through_struct e
+    | _ ->
+        Nothing
+  end
+
+(* whether the lvalue conversion of [e] checks its value (STD §6.3.2.1#2, sentence 4) *)
+val is_strict_register_read: A.expression GenTypes.genTypeCategory -> E.elabM bool
+let is_strict_register_read e =
+  E.read_config >>= fun conf ->
+  if conf.Config.strict_register_reads then
+    E.is_register_object (register_object_of_lvalue e)
+  else
+    E.return false
+
 val translate_postfix:
   Loc.t -> 
   (A.expression GenTypes.genTypeCategory -> E.elabM (C.expr unit)) ->
@@ -790,6 +1056,13 @@ let translate_postfix loc translate_expr stdlib result_ty op e =
   E.wrapped_fresh_symbol (C.BTy_loaded oTy)           >>= fun load_wrp   ->
   E.wrapped_fresh_symbol (C.BTy_object oTy)           >>= fun obj_wrp    ->
   translate_expr e                                    >>= fun core_e     ->
+  is_strict_register_read e                           >>= fun is_strict  ->
+  let unspec_pe =
+    if is_strict then
+      (* STD §6.3.2.1#2, sentence 4 *)
+      Caux.mk_std_pe "§6.3.2.1#2, sentence 4" (Caux.mk_undef_pe loc Undefined.UB021)
+    else
+      Caux.mk_unspecified_pe ty in
   let seq_rmw loc with_forward ty oTy x sym upd =
     if conf.Config.no_seq_rmw then
       (* TODO: compatibility mode for Cn, until SeqRMW is supported *)
@@ -847,7 +1120,7 @@ match Ctype.unatomic_ ty with
 end
                   end )
               ; ( Caux.mk_unspecified_pat (Caux.mk_empty_pat C.BTy_ctype)
-                , Caux.mk_unspecified_pe ty ) ]
+                , unspec_pe ) ]
           end
         end
       end
@@ -875,7 +1148,7 @@ if conf.Config.is_CHERI then
                           (Caux.mk_pure_e load_wrp.E.sym_pe)
                       end )
                 ; ( Caux.mk_unspecified_pat (Caux.mk_empty_pat C.BTy_ctype)
-                  , Caux.mk_pure_e (Caux.mk_unspecified_pe ty) ) ]
+                  , Caux.mk_pure_e unspec_pe ) ]
             end end
           end
         end
@@ -3576,10 +3849,30 @@ else (* is_pointer *)
               Cmm.NA in
           self e >>= fun core_e ->
           E.wrapped_fresh_symbol (C.BTy_object C.OTy_pointer) >>= fun e_wrp ->
-          E.return begin
-            Caux.mk_wseq_e e_wrp.E.sym_pat core_e begin
-              Caux.pload loc (Caux.mk_ail_ctype_pe (ctype_of e)) e_wrp.E.sym_pe mo
+          let core_load = Caux.pload loc (Caux.mk_ail_ctype_pe (ctype_of e)) e_wrp.E.sym_pe mo in
+          is_strict_register_read e >>= fun is_strict ->
+          if is_strict then
+            (* STD §6.3.2.1#2, sentence 4 *)
+            let oTy = force_core_object_type_of_ctype result_ty in
+            E.wrapped_fresh_symbol (C.BTy_loaded oTy) >>= fun load_wrp ->
+            E.return begin
+              Caux.mk_wseq_e e_wrp.E.sym_pat core_e begin
+                Caux.mk_wseq_e load_wrp.E.sym_pat core_load begin
+                  Caux.mk_pure_e begin
+                    Caux.mk_std_pe "§6.3.2.1#2, sentence 4" begin
+                      Caux.mk_case_pe load_wrp.E.sym_pe
+                        [ ( Caux.mk_unspecified_pat (Caux.mk_empty_pat C.BTy_ctype)
+                          , Caux.mk_undef_pe loc Undefined.UB021 )
+                        ; ( Caux.mk_empty_pat (C.BTy_loaded oTy)
+                          , load_wrp.E.sym_pe ) ]
+                    end
+                  end
+                end
+              end
             end
+          else
+          E.return begin
+            Caux.mk_wseq_e e_wrp.E.sym_pat core_e core_load
           end
       | A.AilEarray_decay e ->
           self e >>= fun core_e ->
@@ -4727,6 +5020,11 @@ val translate_program:
 
 let translate_program stdlib (startup_sym_opt, sigm) =
   E.read_config >>= fun conf ->
+  begin if conf.Config.strict_register_reads then
+    E.set_register_objects (strict_register_objects sigm)
+  else
+    E.return ()
+  end >>= fun () ->
   E.read_implementation >>= fun impl ->
   let ctype_of = ctype_of conf impl in
   let tagDefs = sigm.A.tag_definitions in

@@ -332,6 +332,11 @@ citests=(
   0472-gnu_attributes.c
   0474-conditional_pointer_qualifiers.c
   0475-conditional_pointer_discards_const.error.c
+  0478-strict_register_reads.undef.c
+  0479-strict_register_reads_member.undef.c
+  0480-strict_register_reads_postfix.undef.c
+  0481-strict_register_reads_loop.undef.c
+  0482-strict_register_reads_defined.c
 )
 
 # Cerberus flags for particular tests (e.g. the profile, for the tests of GNU
@@ -367,6 +372,11 @@ test_flags=(
   "0469-local_label_goto_from_outside.error.c:--std=gnu11"
   "0471-local_label_not_first.error.c:--std=gnu11"
   "0472-gnu_attributes.c:--std=gnu11"
+  "0478-strict_register_reads.undef.c:--switches=strict_register_reads"
+  "0479-strict_register_reads_member.undef.c:--switches=strict_register_reads"
+  "0480-strict_register_reads_postfix.undef.c:--switches=strict_register_reads"
+  "0481-strict_register_reads_loop.undef.c:--switches=strict_register_reads"
+  "0482-strict_register_reads_defined.c:--switches=strict_register_reads"
 )
 
 # TESTS THAT ARE KNOW TO FAIL (for example .error test for which we need to improve the message)

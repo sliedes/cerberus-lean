@@ -71,6 +71,9 @@ type config = <|
   with_record_marker: bool;
   strict_pointer_arith: bool;
   branching_on_unspec: elab_ub_or_nd;
+  strict_register_reads: bool; (* reading an uninitialised automatic object that
+                                * could have been declared register is undefined
+                                * (STD §6.3.2.1#2, sentence 4) *)
   no_seq_rmw: bool;
 
   (* Driver *)

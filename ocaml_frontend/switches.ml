@@ -8,6 +8,12 @@ type cerb_switch =
   
     (* makes reading from uinitialised memory, Undefined *)
   | SW_strict_reads
+
+    (* makes reading from an uninitialised automatic object that could have been
+       declared with the register storage class (its address is never taken)
+       Undefined, as in ISO (STD §6.3.2.1#2); unlike strict_reads, reading other
+       uninitialised objects still gives an unspecified value *)
+  | SW_strict_register_reads
   
     (* makes it an error to free a NULL pointer (stricter than ISO) *)
   | SW_forbid_nullptr_free
@@ -73,6 +79,8 @@ let set strs =
         Some (SW_pointer_arith `PERMISSIVE)
     | "strict_reads" ->
         Some SW_strict_reads
+    | "strict_register_reads" ->
+        Some SW_strict_register_reads
     | "forbid_nullptr_free" ->
         Some SW_forbid_nullptr_free
     | "zap_dead_pointers" ->
@@ -126,6 +134,7 @@ let set strs =
           | _ -> false
         end
     | SW_strict_reads
+    | SW_strict_register_reads
     | SW_forbid_nullptr_free
     | SW_zap_dead_pointers
     | SW_strict_pointer_equality

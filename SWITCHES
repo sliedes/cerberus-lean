@@ -12,3 +12,7 @@ LIST OF SEMANTICS SWITCHES
       -> makes it an error to free() a null pointer (which is otherwise defined by ISO)
 
 4. zap_dead_pointers
+
+5. strict_register_reads
+      -> makes reading an uninitialised automatic object whose address is never taken
+         UNDEFINED (ISO §6.3.2.1#2); reading other uninitialised objects is unchanged
