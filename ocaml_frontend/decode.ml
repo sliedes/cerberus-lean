@@ -198,6 +198,15 @@ let decode_character_constant_aux = function
         else
           failwith ("decode_character_constant: invalid char constant ==> " ^ str)
 
+(* the value of [n] in the range [lo, hi], modulo the size of the range *)
+let wrap_into_range lo hi n =
+  let dlt = Z.succ (Z.sub hi lo) in
+  let r = Z.integerRem_f n dlt in
+  if Z.leq r hi then
+    r
+  else
+    Z.sub r dlt
+
 let decode_character_constant (impl: Ocaml_implementation.t) str =
   let open Z in
   (* let Some sz = impl.sizeof_ity Ctype.Char in *)
@@ -206,14 +215,14 @@ let decode_character_constant (impl: Ocaml_implementation.t) str =
       (neg (pow (of_int 2) Stdlib.(8-1)), sub (pow (of_int 2) Stdlib.(8-1)) (of_int 1))
     else
       (zero, sub (pow (of_int 2) (8)) (of_int 1)) in
-  let wrapI n =
-    let dlt = succ (sub max min) in
-    let r = integerRem_f n dlt in
-    if leq r max then
-      r
-    else
-      sub r dlt in
-  wrapI (decode_character_constant_aux str)
+  wrap_into_range min max (decode_character_constant_aux str)
+
+(* STD §6.4.4.4#9 and #11: the value of a character constant with an encoding prefix
+   (L, u or U), or of an element of a string literal with that prefix, is that of its
+   character or escape sequence as a value of the constant's type (wchar_t, char16_t or
+   char32_t), whose range is [min, max]; it is not first converted to char *)
+let decode_wide_character_constant lo hi str =
+  wrap_into_range lo hi (decode_character_constant_aux str)
 
 let escaped_char c =
   Char.escaped c

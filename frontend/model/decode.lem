@@ -13,6 +13,9 @@ val decode_character_constant: Implementation.implementation -> string -> intege
 declare ocaml target_rep function decode_character_constant = `Decode.decode_character_constant`
 declare hol   target_rep function decode_character_constant = `pp_ail$decode_char`
 
+val decode_wide_character_constant: integer -> integer -> string -> integer
+declare ocaml target_rep function decode_wide_character_constant = `Decode.decode_wide_character_constant`
+
 val escaped_char: char -> string
 declare ocaml target_rep function escaped_char = `Decode.escaped_char`
 

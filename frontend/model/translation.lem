@@ -243,10 +243,22 @@ let rec translate_constant impl cst =
     | A.ConstantFloating (str, _) ->
         (* TODO: when we support float vs double, we'll need to inspect the suffix *)
         Caux.mk_value_pe (C.Vloaded (C.LVspecified (C.OVfloating (Mem.str_fval str))))
-    | A.ConstantCharacter (_, str) ->
+    | A.ConstantCharacter (Nothing, str) ->
         (* NOTE: making an implementation fix here (ASCII) *)
         Caux.mk_value_pe (C.Vloaded (C.LVspecified (C.OVinteger
           (Mem.integer_ival (Decode.decode_character_constant impl str)))))
+    | A.ConstantCharacter (Just pref, str) ->
+        (* STD §6.4.4.4#11: a wide character constant has type wchar_t, char16_t or
+           char32_t, and its value is that of its character or escape sequence in that
+           type (not first converted to char) *)
+        let ity = match pref with
+          | A.Pref_L -> Ctype.Wchar_t
+          | A.Pref_u -> Ctype.Unsigned (Ctype.Int_leastN_t 16)
+          | A.Pref_U -> Ctype.Unsigned (Ctype.Int_leastN_t 32)
+        end in
+        Caux.mk_value_pe (C.Vloaded (C.LVspecified (C.OVinteger
+          (Mem.integer_ival (Decode.decode_wide_character_constant
+            (Implementation.min_of_ity impl ity) (Implementation.max_of_ity impl ity) str)))))
     | A.ConstantArray _ csts ->
         Caux.mk_specified_pe (Caux.mk_array_pe (List.map (translate_constant impl) csts))
     | A.ConstantStruct tag_sym xs ->
@@ -3419,10 +3431,23 @@ end
                 Cty.wchar_t
           end in
           E.wrapped_fresh_symbol (C.BTy_object C.OTy_pointer) >>= fun lit_wrp ->
+          (* STD §6.4.5#6: the elements of a wide string literal (u, U or L) are the
+             values of its characters or escape sequences as values of the element type
+             (§6.4.4.4#11), not first converted to char *)
+          let decode_elem c_str =
+            match (pref_opt, elem_ty) with
+              | (Just A.Enc_u8, _) ->
+                  Decode.decode_character_constant impl c_str
+              | (Just _, Ctype.Ctype _ (Ctype.Basic (Ctype.Integer ity))) ->
+                  Decode.decode_wide_character_constant
+                    (Implementation.min_of_ity impl ity) (Implementation.max_of_ity impl ity) c_str
+              | _ ->
+                  Decode.decode_character_constant impl c_str
+            end in
           let elem_pes = List.map (fun c_str ->
              Caux.mk_specified_pe (
                stdlib.mkcall_conv_int elem_ty
-                 (Caux.mk_integer_pe (Decode.decode_character_constant impl c_str))
+                 (Caux.mk_integer_pe (decode_elem c_str))
              )
           ) strs ++ [Caux.mk_specified_pe (Caux.mk_integer_pe 0)] in
           E.register_string_literal loc lit_wrp.E.sym_sym (Cty.Ctype [] (Cty.Array elem_ty (Just (integerFromNat (List.length elem_pes)))))
