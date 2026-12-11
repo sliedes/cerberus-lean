@@ -52,15 +52,29 @@ function flagsOf {
   done
 }
 
+# The given cerberus flags, with all their --switches options merged into one
+# (cerberus does not accept the option twice)
+function mergeSwitches {
+  local switches="" others=""
+  for f in "$@"; do
+    case $f in
+      --switches=*) switches="${switches:+$switches,}${f#--switches=}" ;;
+      *) others="$others $f" ;;
+    esac
+  done
+  echo "$others${switches:+ --switches=$switches}"
+}
+
 function runTest {
   local file=$1; shift
   local ret
-  # the flags of this test, if it has some (see test_flags in tests.sh)
-  local flags=$(flagsOf $file)
+  # the flags of this test, if it has some (see test_flags in tests.sh), and
+  # those of the calling convention
+  local flags=$(mergeSwitches $(flagsOf $file) "$@")
   if [[ $file == *.syntax-only.c ]]; then
-    $CERB --nolibc --typecheck-core $flags "$@" ci/$file > tmp/result 2> tmp/stderr
+    $CERB --nolibc --typecheck-core $flags ci/$file > tmp/result 2> tmp/stderr
   else
-    $CERB --nolibc --typecheck-core --exec --batch $flags "$@" ci/$file 1> tmp/result 2> tmp/stderr
+    $CERB --nolibc --typecheck-core --exec --batch $flags ci/$file 1> tmp/result 2> tmp/stderr
   fi
   ret=$?
   if [[ $file == *.error.c || $file == *.syntax-only.c ]]; then
