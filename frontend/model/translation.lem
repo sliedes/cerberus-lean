@@ -2362,6 +2362,12 @@ end                       end))) ) ]
       
       | A.AilEcast _ cast_ty e ->
           let e_ty = ctype_of e in
+          if AilTypesAux.is_void e_ty then
+            (* STD §6.5.4#2: an operand of type void can only be cast to void (§6.3.2.2#1);
+               the cast is then the operand itself (void has no Core object type) *)
+            self e >>= fun core_e ->
+            E.return (Caux.add_std "§6.5.4" core_e)
+          else
           let oTy = force_core_object_type_of_ctype e_ty in
           E.wrapped_fresh_symbol (C.BTy_loaded oTy) >>= fun e_wrp   ->
           E.wrapped_fresh_symbol (C.BTy_object oTy) >>= fun obj_wrp ->
