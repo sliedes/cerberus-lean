@@ -877,8 +877,8 @@ module CHERIMorello : Memory = struct
   let pp_pointer_value ?(is_verbose=false) ptrval =
     match ptrval with
     | MM.PVfunction (FP_valid sym) ->
-       !^ "Cfunction" ^^ P.parens (!^ (Pp_symbol.to_string_pretty
-                                         (fromCoq_Symbol_sym sym)))
+       !^ "Cfunction" ^^ P.parens (!^ (Core_keywords.core_name (Pp_symbol.to_string_pretty
+                                         (fromCoq_Symbol_sym sym))))
     | PVfunction (FP_invalid c) ->
        !^ "Cfunction" ^^ P.parens (!^ "invalid" ^^ P.colon ^^^ !^ (C.to_string c))
     (* !^ ("<funptr:" ^ Symbol.instance_Show_Show_Symbol_sym_dict.show_method sym ^ ">") *)

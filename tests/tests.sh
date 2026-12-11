@@ -332,6 +332,7 @@ citests=(
   0472-gnu_attributes.c
   0474-conditional_pointer_qualifiers.c
   0475-conditional_pointer_discards_const.error.c
+  0483-core_keyword_identifiers.c
   0484-core_sequenced_if.c
 )
 

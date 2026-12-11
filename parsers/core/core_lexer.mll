@@ -186,6 +186,13 @@ let keywords =
     ]
 
 
+(* Pp_core prints a name that is a keyword with a prefix (Core_keywords.core_name),
+   so the two lists must agree *)
+let () =
+  let names = List.map fst (Pmap.bindings_list keywords) in
+  if List.sort compare names <> List.sort compare Core_keywords.keywords then
+    failwith "Core_lexer: the keywords differ from Core_keywords.keywords"
+
 let scan_sym lexbuf =
   let id = Lexing.lexeme lexbuf in
   try

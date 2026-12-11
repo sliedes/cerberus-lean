@@ -166,13 +166,13 @@ let compare_precedence p1 p2 =
 let pp_keyword w = pp_ansi_format [Bold; Magenta] (fun () -> !^ w)
 let pp_datactor c = pp_ansi_format [Yellow] (fun () -> !^ c)
 let pp_control w = pp_ansi_format [Bold; Blue] (fun () -> !^ w)
-let pp_symbol a = pp_ansi_format [Blue] (fun () -> !^ (Pp_symbol.to_string_pretty a))
+let pp_symbol a = pp_ansi_format [Blue] (fun () -> !^ (Core_keywords.core_name (Pp_symbol.to_string_pretty a)))
 (* NOTE: Used to distinguish struct/unions globally *)
-let pp_raw_symbol a = pp_ansi_format [Blue] (fun () -> !^ (Pp_symbol.to_string_pretty a))
+let pp_raw_symbol a = pp_ansi_format [Blue] (fun () -> !^ (Core_keywords.core_name (Pp_symbol.to_string_pretty a)))
 let pp_type n = pp_ansi_format [Cyan] (fun () -> !^ n)
 (* a member of a struct/union (see member_designator in the Core parser) *)
 let pp_member = function
-  | Ctype.Member_named (Symbol.Identifier (_, str)) -> !^ str
+  | Ctype.Member_named (Symbol.Identifier (_, str)) -> !^ (Core_keywords.core_name str)
   | Ctype.Member_anonymous n -> P.brackets (!^ (string_of_int n))
 
 let pp_impl i = P.angles (pp_ansi_format [Yellow] (fun () -> !^ (Implementation.string_of_implementation_constant i)))
@@ -765,7 +765,7 @@ let pp_tagDefinitions tagDefs =
      *   x: 'ty' : n    bit-field of width n
      *   _: 'ty' : n    unnamed bit-field of width n *)
     let pp_name = function
-      | Some (Symbol.Identifier (_, name)) -> !^name
+      | Some (Symbol.Identifier (_, name)) -> !^(Core_keywords.core_name name)
       | None                               -> P.underscore in
     let pp_tag membr =
       match membr.Ctype.memb_kind with
@@ -783,7 +783,7 @@ let pp_tagDefinitions tagDefs =
             | None ->
                 []
             | Some (FlexibleArrayMember (_, Symbol.Identifier (_, name), _, elem_ty)) ->
-                [!^name ^^ P.colon ^^^ pp_ctype (Ctype ([], Array (elem_ty, None)))] in
+                [!^(Core_keywords.core_name name) ^^ P.colon ^^^ pp_ctype (Ctype ([], Array (elem_ty, None)))] in
           ("struct", List.map pp_tag membrs @ d_flexible)
       | Ctype.UnionDef membrs ->
           ("union", List.map pp_tag membrs)

@@ -351,7 +351,7 @@ module Concrete : Memory = struct
       | PVnull ty ->
           !^ "NULL" ^^ P.parens (Pp_ail.pp_ctype_core ty)
       | PVfunction sym ->
-          !^ "Cfunction" ^^ P.parens (!^ (Pp_symbol.to_string_pretty sym))
+          !^ "Cfunction" ^^ P.parens (!^ (Core_keywords.core_name (Pp_symbol.to_string_pretty sym)))
           (* !^ ("<funptr:" ^ Symbol.instance_Show_Show_Symbol_sym_dict.show_method sym ^ ">") *)
       | PVconcrete (_, n) ->
           (* TODO: remove this idiotic hack when Lem's nat_big_num library expose "format" *)

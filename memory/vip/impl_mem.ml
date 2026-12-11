@@ -1145,7 +1145,7 @@ let pp_pointer_value ?(is_verbose=false) = function
       (* TODO: remove this idiotic hack when Lem's nat_big_num library expose "format" *)
       P.parens (!^ (string_of_provenance prov) ^^ P.comma ^^^ !^ ("0x" ^ Z.format "%x" addr))
   | PVfunptr sym ->
-      !^ "Cfunction" ^^ P.parens (!^ (Pp_symbol.to_string_pretty sym))
+      !^ "Cfunction" ^^ P.parens (!^ (Core_keywords.core_name (Pp_symbol.to_string_pretty sym)))
 
 let pp_integer_value = function
   | IVint n ->

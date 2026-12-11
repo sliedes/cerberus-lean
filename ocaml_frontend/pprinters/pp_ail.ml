@@ -250,7 +250,14 @@ type declarator =
 
 (* NOTE: with [atomic_qualifier], an atomic type is printed with the qualifier form
  * (e.g. `_Atomic int`, `int*_Atomic`) instead of the specifier form `_Atomic(T)`. *)
-let pp_ctype_aux ~is_human ?(atomic_qualifier=false) pp_ident_opt qs cty =
+(* [core_names]: the type is printed in a Core program, where a tag that is a Core
+   keyword is printed as Core_keywords.core_name renames it *)
+let pp_ctype_aux ~is_human ?(atomic_qualifier=false) ?(core_names=false) pp_ident_opt qs cty =
+  let pp_tag sym =
+    if core_names then
+      !^ (ansi_format [Green] (Core_keywords.core_name (Pp_symbol.to_string_pretty ~is_human sym)))
+    else
+      pp_id_type ~is_human sym in
   (* [is_atomic]: the type is the operand of an atomic type printed with the qualifier form *)
   let rec aux ?(is_atomic=false) qs (Ctype (annots, ty)) (decl: declarator) : P.document =
     let pp_qualifiers qs =
@@ -344,10 +351,10 @@ let pp_ctype_aux ~is_human ?(atomic_qualifier=false) pp_ident_opt qs cty =
                 )
             | Struct sym ->
                 pp_base
-                  (pp_qualifiers qs ^^ pp_keyword "struct" ^^^ pp_id_type ~is_human sym)
+                  (pp_qualifiers qs ^^ pp_keyword "struct" ^^^ pp_tag sym)
             | Union sym ->
                 pp_base
-                  (pp_qualifiers qs ^^ pp_keyword "union" ^^^ pp_id_type ~is_human sym)
+                  (pp_qualifiers qs ^^ pp_keyword "union" ^^^ pp_tag sym)
             | Byte ->
                 pp_base (pp_qualifiers qs ^^ pp_keyword "byte")
           end
@@ -362,7 +369,8 @@ let pp_ctype ?(is_human=false) ?(atomic_qualifier=false) qs ty =
  * unqualified C type name (STD §6.7.7), without colours, the atomic types being printed
  * with the qualifier form. *)
 let pp_ctype_core ty =
-  Cerb_colour.without_colour (pp_ctype ~atomic_qualifier:true no_qualifiers) ty
+  Cerb_colour.without_colour
+    (pp_ctype_aux ~is_human:false ~atomic_qualifier:true ~core_names:true None no_qualifiers) ty
 
 let pp_ctype_declaration pp_ident qs ty =
   pp_ctype_aux ~is_human:false (Some pp_ident) qs ty
