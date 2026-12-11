@@ -852,10 +852,13 @@ end
         end
       end
     end in
-if conf.Config.is_CHERI then
+(* the effectful array_shift operator checks the bounds (STD §6.5.6#8) when the
+   memory model does, as for the binary + and - (see AilEbinary) *)
+if conf.Config.is_CHERI || conf.Config.strict_pointer_arith || conf.Config.is_PNVI then
   match Ctype.unatomic_ ty with
     | Ctype.Pointer _ ref_ty ->
-        (* for CHERI we use the effectful array_shift operator *)
+        (* for CHERI, strict pointer arithmetic and PNVI we use the effectful
+           array_shift operator *)
         (* TODO: the load + store are NOT atomic ==> need a new operator in the memory interface ... *)
         E.wrapped_fresh_symbol (C.BTy_object C.OTy_pointer) >>= fun shift_wrp ->
         E.return begin

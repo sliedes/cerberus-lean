@@ -332,6 +332,11 @@ citests=(
   0472-gnu_attributes.c
   0474-conditional_pointer_qualifiers.c
   0475-conditional_pointer_discards_const.error.c
+  0485-strict_pointer_arith_postincr.undef.c
+  0486-strict_pointer_arith_postdecr.undef.c
+  0487-strict_pointer_arith_postincr_scalar.undef.c
+  0488-strict_pointer_arith_postincr_ok.c
+  0489-pnvi_postincr.undef.c
 )
 
 # Cerberus flags for particular tests (e.g. the profile, for the tests of GNU
@@ -367,6 +372,11 @@ test_flags=(
   "0469-local_label_goto_from_outside.error.c:--std=gnu11"
   "0471-local_label_not_first.error.c:--std=gnu11"
   "0472-gnu_attributes.c:--std=gnu11"
+  "0485-strict_pointer_arith_postincr.undef.c:--switches=strict_pointer_arith"
+  "0486-strict_pointer_arith_postdecr.undef.c:--switches=strict_pointer_arith"
+  "0487-strict_pointer_arith_postincr_scalar.undef.c:--switches=strict_pointer_arith"
+  "0488-strict_pointer_arith_postincr_ok.c:--switches=strict_pointer_arith"
+  "0489-pnvi_postincr.undef.c:--switches=PNVI_ae_udi"
 )
 
 # TESTS THAT ARE KNOW TO FAIL (for example .error test for which we need to improve the message)
