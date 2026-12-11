@@ -67,7 +67,8 @@ Inductive annot : Type :=
   | Avalue: value_annot -> annot
   | Ainlined_label: location_ocaml -> CoqSymbol.sym -> label_annot -> annot
   | Astmt: annot
-  | Aexpr: annot.
+  | Aexpr: annot
+  | Aunused_result: annot.
 
 
 (*

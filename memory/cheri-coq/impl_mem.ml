@@ -201,6 +201,7 @@ module CerbTagDefs = struct
        Ainlined_label (toCoq_location l, toCoq_Symbol_sym s, toCoq_label_annot la)
     | Astmt -> Astmt
     | Aexpr -> Aexpr
+    | Aunused_result -> Aunused_result
 
   let toCoq_basicType: basicType -> CoqCtype.basicType = function
     | Integer ity -> Integer (toCoq_integerType ity)
@@ -752,6 +753,7 @@ module CHERIMorello : Memory = struct
                                      fromCoq_label_annot la)
   | Astmt -> Astmt
   | Aexpr -> Aexpr
+  | Aunused_result -> Aunused_result
 
   let fromCoq_basicType: CoqCtype.basicType -> basicType = function
     | Integer ity -> Integer (fromCoq_integerType ity)

@@ -79,6 +79,9 @@ type annot =
   | Ainlined_label of (Loc.t * Symbol.sym * label_annot)
   | Astmt (* Added for CN, to mark an Ail statement boundary *)
   | Aexpr (* Added for CN, to mark an Ail expression boundary *)
+  | Aunused_result (* on a C function call (Eccall) whose value is not used by
+                      the caller: reaching the end of the called function is
+                      then not undefined (STD §6.9.1#12) *)
 
 
 type identifier_item_kind =
@@ -129,6 +132,8 @@ let rec get_loc annots =
     | (Astmt :: annots') ->
         get_loc annots'
     | (Aexpr :: annots') ->
+        get_loc annots'
+    | (Aunused_result :: annots') ->
         get_loc annots'
   end
 
@@ -192,6 +197,8 @@ let rec get_attrs annots =
     | (Astmt :: annots') ->
         get_attrs annots'
     | (Aexpr :: annots') ->
+        get_attrs annots'
+    | (Aunused_result :: annots') ->
         get_attrs annots'
   end
 
@@ -297,12 +304,21 @@ let rec get_uid annots =
         get_uid annots'
     | (Aexpr :: annots') ->
         get_uid annots'
+    | (Aunused_result :: annots') ->
+        get_uid annots'
   end
 
 
 val is_return: list annot -> bool
 let is_return annots =
   get_label_annot annots = Just LAreturn
+
+val is_unused_result: list annot -> bool
+let is_unused_result annots =
+  List.any (function
+    | Aunused_result -> true
+    | _ -> false
+  end) annots
 
 val is_loop_break: list annot -> bool
 let is_loop_break annots =
