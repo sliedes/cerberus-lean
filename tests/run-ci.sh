@@ -57,10 +57,13 @@ function runTest {
   local ret
   # the flags of this test, if it has some (see test_flags in tests.sh)
   local flags=$(flagsOf $file)
+  # *.libc.c tests run with Cerberus's C library (runtime/libc), the others without
+  local nolibc=--nolibc
+  [[ $file == *.libc.c ]] && nolibc=
   if [[ $file == *.syntax-only.c ]]; then
-    $CERB --nolibc --typecheck-core $flags "$@" ci/$file > tmp/result 2> tmp/stderr
+    $CERB $nolibc --typecheck-core $flags "$@" ci/$file > tmp/result 2> tmp/stderr
   else
-    $CERB --nolibc --typecheck-core --exec --batch $flags "$@" ci/$file 1> tmp/result 2> tmp/stderr
+    $CERB $nolibc --typecheck-core --exec --batch $flags "$@" ci/$file 1> tmp/result 2> tmp/stderr
   fi
   ret=$?
   if [[ $file == *.error.c || $file == *.syntax-only.c ]]; then

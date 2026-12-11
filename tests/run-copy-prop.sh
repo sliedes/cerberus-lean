@@ -65,10 +65,12 @@ for file in "${citests[@]}"; do
     continue
   fi
 
+  nolibc=--nolibc   # *.libc.c tests run with Cerberus's C library
+  [[ $file == *.libc.c ]] && nolibc=
   if [[ $file == *.syntax-only.c ]]; then
-    $CERB --nolibc --typecheck-core --sw copy_prop ci/$file > tmp/result 2> tmp/stderr
+    $CERB $nolibc --typecheck-core --sw copy_prop ci/$file > tmp/result 2> tmp/stderr
   else
-    $CERB --nolibc --typecheck-core --exec --batch --sw copy_prop ci/$file > tmp/result 2> tmp/stderr
+    $CERB $nolibc --typecheck-core --exec --batch --sw copy_prop ci/$file > tmp/result 2> tmp/stderr
   fi
   ret=$?
 

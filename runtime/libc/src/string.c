@@ -39,12 +39,13 @@ char *strcpy (char * restrict s1, const char * restrict s2)
 
 char *strncpy (char * restrict s1, const char * restrict s2, size_t n)
 {
-  char *res = s1;
-  while ((*s1++ = *s2++) && --n > 0)
-    ;
-  while (n && --n > 0)
-    *s1++ = '\0';
-  return (res);
+  size_t i = 0;
+  /* copies at most n characters (7.24.2.4#2), and pads with null characters */
+  for (; i < n && s2[i]; i++)
+    s1[i] = s2[i];
+  for (; i < n; i++)
+    s1[i] = '\0';
+  return s1;
 }
 
 /***************************************************************************
@@ -84,9 +85,12 @@ int strcoll(const char *l, const char *r)
 
 int strncmp(const char *s1, const char *s2, size_t n)
 {
-  while ((*s1 && *s1 == *s2) && --n > 0)
-    s1++, s2++;
-  return (*s1 - *s2);
+  /* compares at most n characters (7.24.4.4#2), as unsigned char (7.24.4#1) */
+  const unsigned char *a = (const unsigned char *)s1, *b = (const unsigned char *)s2;
+  for (; n > 0; n--, a++, b++)
+    if (*a != *b || !*a)
+      return *a - *b;
+  return 0;
 }
 
 size_t strxfrm(char *restrict dest, const char *restrict src, size_t n)
