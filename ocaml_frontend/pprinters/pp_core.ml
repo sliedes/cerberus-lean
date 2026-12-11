@@ -651,7 +651,13 @@ let rec pp_expr expr =
         | Ewseq (pat, e1, e2) ->
             pp_let ~ctor:"let weak" pp pp pat e1 e2
         | Esseq (Pattern (_, CaseBase (None, BTy_unit)), e1, e2) ->
-            (pp e1 ^^^ P.semi) ^^ P.hardline ^^ (pp e2)
+            (* In the Core grammar `;' binds tighter than `else' and `in', so a left
+               operand that ends with an expression (the else branch of an if, the
+               body of a let or save, or a sequence) must be parenthesised. *)
+            let pp_left = match e1 with
+              | Expr (_, (Eif _ | Elet _ | Ewseq _ | Esseq _ | Esave _)) -> P.parens (pp e1)
+              | _ -> pp e1 in
+            (pp_left ^^^ P.semi) ^^ P.hardline ^^ (pp e2)
         | Esseq (pat, e1, e2) ->
             pp_let ~ctor:"let strong" pp pp pat e1 e2
         | Esave ((sym, bTy), sym_bTy_pes, e) ->
