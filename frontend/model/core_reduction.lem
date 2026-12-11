@@ -1453,6 +1453,12 @@ let step_ctx case_funsym_opt impl file core_extern current_tid
                                   file psym cvals)
                                 EU.return
                             ) >>= fun (proc_env, expr) ->
+                            (* STD §6.9.1#12, see [Core_aux.proc_body_with_unused_result] *)
+                            let expr =
+                              if Annot.is_unused_result e_annots then
+                                Caux.proc_body_with_unused_result expr
+                              else
+                                expr in
                             E.return <| th_st with
                               arena= expr;
                               stack= Stack_cons2 th_st.current_proc_opt ctx th_st.stack;

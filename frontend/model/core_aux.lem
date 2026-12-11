@@ -1495,6 +1495,33 @@ val mk_sseq_e: forall 'a. pattern -> expr 'a -> expr 'a -> expr 'a
 let mk_sseq_e pat e1 e2 =
   Expr [] (Esseq pat e1 e2)
 
+(* STD §6.9.1#12: reaching the } that terminates a function is undefined
+   only if the value of the call is used by the caller. The elaboration of a
+   non-void function ends its body with the return label, whose default value
+   (taken when the end of the body is reached) is UB088:
+     sseq(_, BODY, save ret(x: ty := undef(UB088_reached_end_of_function)) in pure(x))
+   For a call whose value is not used (annotated with [Annot.Aunused_result]
+   by the elaboration), this returns the procedure body with that default
+   replaced by an unspecified value of the return type. Any other body is
+   returned unchanged. *)
+val proc_body_with_unused_result: forall 'a 'bty 'sym. generic_expr 'a 'bty 'sym -> generic_expr 'a 'bty 'sym
+let proc_body_with_unused_result expr =
+  match expr with
+    | Expr annots1 (Esseq pat body
+        (Expr annots2 (Esave ret_sym_bTy
+          [(x, ((bTy, Just (ty, pass)), Pexpr pe_annots pe_bty (PEundef _ Undefined.UB088_reached_end_of_function)))]
+          e))) ->
+        if is_return annots2 then
+          Expr annots1 (Esseq pat body
+            (Expr annots2 (Esave ret_sym_bTy
+              [(x, ((bTy, Just (ty, pass)), Pexpr pe_annots pe_bty (PEval (Vloaded (LVunspecified ty)))))]
+              e)))
+        else
+          expr
+    | _ ->
+        expr
+  end
+
 val mk_save_e_: list annot -> (Symbol.sym * core_base_type) -> list (Symbol.sym * ((core_base_type * maybe (Ctype.ctype * pass_by_value_or_pointer)) * pexpr)) -> expr unit -> expr unit
 let mk_save_e_ annots sym_ty sym_ty_pes e =
   Expr annots (Esave sym_ty sym_ty_pes e)

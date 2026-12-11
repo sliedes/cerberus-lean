@@ -606,6 +606,8 @@ let rec pp_expr expr =
                 acc
             | Aexpr ->
                 acc
+            | Aunused_result ->
+                acc
         ) doc annot
     end
     begin

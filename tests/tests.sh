@@ -337,6 +337,8 @@ citests=(
   0478-alignas_in_type_name.error.c
   0479-gnu_sizeof_void.c
   0480-gnu_sizeof_void_iso.error.c
+  0490-fun_returns_unused.c
+  0491-fun_returns_comma_used.undef.c
 )
 
 # Cerberus flags for particular tests (e.g. the profile, for the tests of GNU
@@ -386,8 +388,6 @@ skip=(
   #
   #
   #
-  0074-fun_returns.undef.c    # skipping because the proper elaboration dealing with
-                              # UB088_reached_end_of_function is disabled for compatibility with CN
   0084-KO1.error.c # need to update the .messages file of the C parser
   0332-rvalue-temporary-lifetime-pointer-zap.c # the zapping currently doesn't work (see issue #209)
   0341-misaligned_pointer_implicit_conversion.undef.c
