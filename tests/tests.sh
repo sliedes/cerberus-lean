@@ -339,6 +339,8 @@ citests=(
   0480-gnu_sizeof_void_iso.error.c
   0490-fun_returns_unused.c
   0491-fun_returns_comma_used.undef.c
+  0582-fun_returns_unused_jump.c
+  0583-fun_returns_used_jump.undef.c
 )
 
 # Cerberus flags for particular tests (e.g. the profile, for the tests of GNU

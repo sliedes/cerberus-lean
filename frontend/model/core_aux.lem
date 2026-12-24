@@ -1522,6 +1522,21 @@ let proc_body_with_unused_result expr =
         expr
   end
 
+(* Whether the running code of a procedure ends in the return label as changed
+   by [proc_body_with_unused_result], i.e. whether the value of the call that
+   started it is not used. Every reduction inside the body keeps that end. *)
+val has_unused_result_end: forall 'a 'bty 'sym. generic_expr 'a 'bty 'sym -> bool
+let has_unused_result_end expr =
+  match expr with
+    | Expr _ (Esseq _ _
+        (Expr annots (Esave _
+          [(_, ((_, Just _), Pexpr _ _ (PEval (Vloaded (LVunspecified _)))))]
+          _))) ->
+        is_return annots
+    | _ ->
+        false
+  end
+
 val mk_save_e_: list annot -> (Symbol.sym * core_base_type) -> list (Symbol.sym * ((core_base_type * maybe (Ctype.ctype * pass_by_value_or_pointer)) * pexpr)) -> expr unit -> expr unit
 let mk_save_e_ annots sym_ty sym_ty_pes e =
   Expr annots (Esave sym_ty sym_ty_pes e)

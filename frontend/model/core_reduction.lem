@@ -1530,6 +1530,14 @@ let step_ctx case_funsym_opt impl file core_extern current_tid
                               E.return
                                 (Caux.update_env (Caux.mk_sym_pat sym bTy) cval acc)
                             ) th_st.env (List.zip sym_bTys pes) >>= fun env' ->
+                            (* The code after the label comes from the procedure's definition: if
+                               the value of the current call is not used, its end has to be changed
+                               again. See [Core_aux.proc_body_with_unused_result] *)
+                            let cont_expr =
+                              if Caux.has_unused_result_end th_st.arena then
+                                Caux.proc_body_with_unused_result cont_expr
+                              else
+                                cont_expr in
                             E.return <| th_st with arena= cont_expr; env= env' |>
                       end
                     end
